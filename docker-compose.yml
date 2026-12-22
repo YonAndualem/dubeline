@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dube
+      POSTGRES_PASSWORD: dube
+      POSTGRES_DB: dube
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["dube:/var/lib/postgresql/data"]
+volumes:
+  dube:
