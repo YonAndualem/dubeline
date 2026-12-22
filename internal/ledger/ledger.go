@@ -30,6 +30,7 @@ type Entry struct {
 	CallID   string
 	Turn     int
 	Created  time.Time
+	Voided   bool
 }
 
 type Balance struct {
@@ -45,6 +46,8 @@ type Store interface {
 	Balance(ctx context.Context, shop, customer string) (int64, error)
 	// Balances lists every customer, largest debt first.
 	Balances(ctx context.Context, shop string) ([]Balance, error)
+	// Recent lists the newest entries first, including undone ones.
+	Recent(ctx context.Context, shop string, limit int) ([]Entry, error)
 	// LastInCall is the newest entry saved in this call that is not undone.
 	LastInCall(ctx context.Context, shop, callID string) (Entry, error)
 	// Void undoes an entry but keeps the row, and returns the new balance.

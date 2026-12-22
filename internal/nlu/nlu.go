@@ -57,7 +57,7 @@ var (
 	reYes  = regexp.MustCompile(`^(?:yes|yeah|yep|yup|correct|right|that's right|that is right|that's correct|that is correct|sure|ok|okay|save it|awo|ishi|eshi)(?: (?:yes|please|correct|right|save it|that's right|that's correct|that is right|that is correct|thank you|thanks))*$`)
 	reNo   = regexp.MustCompile(`^(?:no|nope|nah|wrong|that's wrong|that is wrong|not right|cancel|cancel that|aydelem)(?: (?:no|wrong|cancel|that's wrong|that is wrong|cancel that|thanks|thank you))*$`)
 	reBye  = regexp.MustCompile(`\b(?:goodbye|good bye|bye|that's all|that is all|that's it|nothing else|i'm done|i am done|hang up)\b`)
-	reUndo = regexp.MustCompile(`\b(?:undo|delete (?:that|the last|it)|remove (?:that|the last|it)|take that back)\b`)
+	reUndo = regexp.MustCompile(`\b(?:undo|delete (?:that|the last|it)|remove (?:that|the last|it)|take (?:that|it) (?:back|out))\b|\bwas a mistake\b`)
 	reHelp = regexp.MustCompile(`^help\b|\bwhat can (?:you|i)\b|\bhow does this work\b`)
 	reSum  = regexp.MustCompile(`\bwho owes\b|\bhow much am i owed\b|\bhow much (?:do|does) (?:everyone|everybody|people|they|all)\b.*\bowe\b|\b(?:total|summary)\b`)
 
@@ -78,6 +78,8 @@ var (
 	reFor   = regexp.MustCompile(`\bfor ` + num + `$`)
 	reQty   = regexp.MustCompile(`^(?:` + num + ` )(?:` + units + ` )?(?:of )?(.*)$`)
 	reNum   = regexp.MustCompile(num)
+	reFix   = regexp.MustCompile(`^(?:(?:no|nope|wrong|sorry|wait|actually|not right|i said|i mean|i meant|it's|it is|it was|make it|make that|that's|it should be|should be|the price is|the price was|the total is|the total was|total|only|just) )*` +
+		num + `(?: ?(?:birr|birrs|etb|br))?(?: not ` + num + `(?: ?(?:birr|birrs|etb|br))?)?$`)
 )
 
 func parse(text string) Intent {
@@ -106,7 +108,8 @@ func parse(text string) Intent {
 	}
 
 	s = strings.TrimSpace(trailing.ReplaceAllString(fillers.ReplaceAllString(s, ""), ""))
-	if m := rePay[0].FindStringSubmatch(s); m != nil {
+	// "I gave Almaz coffee" is not a payment to the shop.
+	if m := rePay[0].FindStringSubmatch(s); m != nil && !shopkeeper(m[1]) {
 		return Intent{Kind: Payment, Customer: person(m[1]), Amount: anyMoney(m[2])}
 	}
 	if m := rePay[1].FindStringSubmatch(s); m != nil {
@@ -173,6 +176,15 @@ func BareAmount(text string) int64 {
 	return Santim(all[0])
 }
 
+// Correction reads a new amount from "no, it was 350" or "350, not 300". Anything
+// longer gives 0, because it may be about more than the amount.
+func Correction(text string) int64 {
+	if m := reFix.FindStringSubmatch(Normalize(text)); m != nil {
+		return Santim(m[1])
+	}
+	return 0
+}
+
 // BareName reads a name from an answer such as "it's Abebe".
 func BareName(text string) string {
 	s := fillers.ReplaceAllString(Normalize(text), "")
@@ -201,6 +213,11 @@ func pronoun(s string) bool {
 		return true
 	}
 	return false
+}
+
+func shopkeeper(s string) bool {
+	first, _, _ := strings.Cut(s, " ")
+	return first == "i" || first == "we"
 }
 
 func person(s string) string {

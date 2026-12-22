@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/YonAndualem/dubeline/internal/api"
 	"github.com/YonAndualem/dubeline/internal/ledger"
 	"github.com/YonAndualem/dubeline/internal/nlu"
 	"github.com/YonAndualem/dubeline/internal/twilio"
@@ -72,12 +73,20 @@ func run() error {
 		if base == "" || model == "" {
 			return errors.New("LLM_API_KEY also needs LLM_BASE_URL and LLM_MODEL")
 		}
-		h.Parser = nlu.LLM{BaseURL: base, APIKey: key, Model: model}
+		h.Parser = nlu.LLM{BaseURL: base, APIKey: key, Model: model, Effort: os.Getenv("LLM_REASONING_EFFORT")}
 	} else {
 		slog.Warn("LLM_API_KEY is empty, so only the built-in sentence rules are used")
 	}
 
-	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: h.Routes(), ReadHeaderTimeout: 10 * time.Second}
+	mux := http.NewServeMux()
+	mux.Handle("/", h.Routes())
+	if token := os.Getenv("API_TOKEN"); token != "" {
+		if len(token) < 16 {
+			return errors.New("API_TOKEN must have at least 16 characters")
+		}
+		mux.Handle("GET /api/book", api.Book(h.Store, token))
+	}
+	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -18,8 +18,10 @@ import (
 // is slow or fails, Rules answers instead.
 type LLM struct {
 	BaseURL, APIKey, Model string
+	Effort                 string // optional reasoning_effort; low values answer faster
 	Client                 *http.Client
-	Timeout                time.Duration
+	Timeout                time.Duration // for the whole answer, 4 seconds if zero
+	Backup                 time.Duration // when to ask a second time, 1.2 seconds if zero
 }
 
 const system = `You extract one bookkeeping action from what a shopkeeper in Ethiopia said on the phone.
@@ -43,7 +45,7 @@ func (l LLM) Parse(ctx context.Context, text string) (Intent, error) {
 	}
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	in, err := l.ask(callCtx, text)
+	in, err := l.askTwice(callCtx, text)
 	if err != nil {
 		slog.Warn("language model failed, using rules", "err", err)
 		return quick, nil
@@ -51,15 +53,65 @@ func (l LLM) Parse(ctx context.Context, text string) (Intent, error) {
 	return in, nil
 }
 
+// askTwice sends the same question again when the first one is slow or fails, and
+// takes whichever good answer comes first. A caller hears silence while we wait.
+func (l LLM) askTwice(ctx context.Context, text string) (Intent, error) {
+	type answer struct {
+		in  Intent
+		err error
+	}
+	answers := make(chan answer, 2)
+	ask := func() {
+		in, err := l.ask(ctx, text)
+		answers <- answer{in, err}
+	}
+	backup := l.Backup
+	if backup == 0 {
+		backup = 1200 * time.Millisecond
+	}
+	timer := time.NewTimer(backup)
+	defer timer.Stop()
+	go ask()
+	sent, failed := 1, 0
+	for {
+		select {
+		case a := <-answers:
+			if a.err == nil {
+				return a.in, nil
+			}
+			failed++
+			if sent == 2 && failed == 2 || ctx.Err() != nil {
+				return Intent{}, a.err
+			}
+			if sent == 1 {
+				sent++
+				go ask()
+			}
+		case <-timer.C:
+			if sent == 1 {
+				sent++
+				go ask()
+			}
+		}
+	}
+}
+
 func (l LLM) ask(ctx context.Context, text string) (Intent, error) {
-	body, _ := json.Marshal(map[string]any{
+	ask := map[string]any{
 		"model":           l.Model,
 		"response_format": map[string]string{"type": "json_object"},
 		"messages": []map[string]string{
 			{"role": "system", "content": system},
 			{"role": "user", "content": text},
 		},
-	})
+	}
+	if l.Effort != "" {
+		ask["reasoning_effort"] = l.Effort
+	}
+	body, err := json.Marshal(ask)
+	if err != nil {
+		return Intent{}, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		strings.TrimRight(l.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {

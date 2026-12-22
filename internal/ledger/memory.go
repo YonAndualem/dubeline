@@ -84,6 +84,20 @@ func (m *Memory) Balances(_ context.Context, shop string) ([]Balance, error) {
 	return out, nil
 }
 
+func (m *Memory) Recent(_ context.Context, shop string, limit int) ([]Entry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Entry
+	for i := len(m.entries) - 1; i >= 0 && len(out) < limit; i-- {
+		if e := m.entries[i]; e.shop == shop {
+			row := e.Entry
+			row.Customer, row.Voided = m.names[[2]string{shop, e.key}], e.voided
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
 func (m *Memory) LastInCall(_ context.Context, shop, callID string) (Entry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

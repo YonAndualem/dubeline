@@ -68,6 +68,12 @@ func testStore(t *testing.T, s Store) {
 		t.Errorf("last after undo: %+v", last)
 	}
 
+	recent, err := s.Recent(ctx, shop, 2)
+	if err != nil || len(recent) != 2 || recent[0].Customer != "Sara" || !recent[0].Voided ||
+		recent[1].Customer != "Abebe" || recent[1].Kind != Payment || recent[1].Voided || recent[1].Created.IsZero() {
+		t.Errorf("recent: %+v, %v", recent, err)
+	}
+
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		wg.Add(1)

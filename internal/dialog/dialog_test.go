@@ -101,3 +101,30 @@ func TestFailedSaveIsNotReportedAsSaved(t *testing.T) {
 	b.fail = false
 	talk(t, s, "yes", "Saved. Abebe now owes 50 birr")
 }
+
+// stub is a model that misreads everything the same way.
+type stub nlu.Intent
+
+func (s stub) Parse(context.Context, string) (nlu.Intent, error) { return nlu.Intent(s), nil }
+
+func TestCorrectionDoesNotDependOnTheModel(t *testing.T) {
+	s := session()
+	talk(t, s, "Abebe took 2 kilos of sugar for 300 birr", "2 kilos of sugar, 300 birr")
+	s.Parser = stub{Kind: nlu.Undo}
+	talk(t, s,
+		"no it was 350", "Abebe, 2 kilos of sugar, 350 birr on credit. Is that right?",
+		"No, I said four hundred birr, not 350.", "400 birr on credit",
+	)
+}
+
+func TestSpokenUnits(t *testing.T) {
+	for want, in := range map[string]nlu.Intent{
+		"2 kilos of sugar, ":   {Quantity: 2, Unit: "kilo", Item: "sugar"},
+		"0.5 kilo of coffee, ": {Quantity: 0.5, Unit: "kilo", Item: "coffee"},
+		"3 loaves of bread, ":  {Quantity: 3, Unit: "loaf", Item: "bread"},
+	} {
+		if got := describe(in); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}

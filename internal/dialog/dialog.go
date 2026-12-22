@@ -68,6 +68,12 @@ func (s *Session) handle(ctx context.Context, text string) (Reply, error) {
 			s.pending.Amount = a
 			return s.advance(ctx)
 		}
+	case confirm:
+		// Not left to the model, which may take "no, it was 350" for an undo.
+		if a := nlu.Correction(text); a > 0 {
+			s.pending.Amount = a
+			return s.advance(ctx)
+		}
 	case needCustomer:
 		if in, _ := (nlu.Rules{}).Parse(ctx, text); in.Kind == nlu.Unknown {
 			if n := nlu.BareName(text); n != "" {
@@ -345,7 +351,7 @@ func describe(p nlu.Intent) string {
 	if p.Quantity > 0 {
 		w = append(w, strconv.FormatFloat(p.Quantity, 'f', -1, 64))
 		if p.Unit != "" {
-			w = append(w, p.Unit)
+			w = append(w, plural(p.Unit, p.Quantity))
 			if p.Item != "" {
 				w = append(w, "of")
 			}
@@ -358,6 +364,19 @@ func describe(p nlu.Intent) string {
 		return ""
 	}
 	return strings.Join(w, " ") + ", "
+}
+
+// plural is needed because a model may answer "kilo" for "two kilos".
+func plural(unit string, n float64) string {
+	switch {
+	case n <= 1 || unit == "kg" || strings.HasSuffix(unit, "s"):
+		return unit
+	case unit == "box":
+		return "boxes"
+	case unit == "loaf":
+		return "loaves"
+	}
+	return unit + "s"
 }
 
 // Birr formats santim for speech.

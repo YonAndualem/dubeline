@@ -1,0 +1,90 @@
+/* A shop's exercise book: blue ruled lines, a red margin, blue ink. */
+:root {
+  color-scheme: light;
+  --paper: #fbfcfe;
+  --ink: #1b2a5c;
+  --soft: #55618a;
+  --rule: #c9d6ee;
+  --margin: #d6455d;
+  --paid: #17704a;
+  --cover: #234a9f;
+  --row: 2.75rem;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 "Segoe UI", "Noto Sans", "Noto Sans Ethiopic", system-ui, sans-serif;
+}
+h1, h2, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 1.125rem; }
+h2 { font-size: 1rem; line-height: var(--row); }
+button, input { font: inherit; }
+:focus-visible { outline: 3px solid var(--margin); outline-offset: 2px; }
+
+.page {
+  max-width: 68rem;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 4rem 2rem;
+  border-left: 2px solid var(--margin);
+}
+header { display: flex; justify-content: space-between; align-items: center; }
+.quiet {
+  min-height: 2.75rem; padding: 0 .5rem; border: 0; background: none;
+  color: var(--soft); text-decoration: underline; cursor: pointer;
+}
+.total { margin: 2.5rem 0 2rem; color: var(--soft); }
+.sum {
+  color: var(--ink); font-size: clamp(2.75rem, 9vw, 5rem); font-weight: 700;
+  line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+.sum span { font-size: .35em; letter-spacing: 0; font-weight: 400; }
+
+.columns { display: grid; gap: 2rem 3.5rem; }
+@media (min-width: 54rem) { .columns { grid-template-columns: 1fr 2fr; } }
+.columns > section { min-width: 0; }
+
+.people { list-style: none; }
+.people li {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  min-height: var(--row); border-bottom: 1px solid var(--rule);
+}
+.people span { overflow-wrap: anywhere; }
+.people b { font-variant-numeric: tabular-nums; }
+.people li:first-child, table { border-top: 1px solid var(--rule); }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { height: var(--row); padding: .35rem 1rem .35rem 0; text-align: left; border-bottom: 1px solid var(--rule); }
+th { font-weight: 400; color: var(--soft); }
+td { overflow-wrap: anywhere; }
+time { color: var(--soft); white-space: nowrap; }
+.num { padding-right: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.paid { color: var(--paid); }
+.voided span { color: var(--soft); text-decoration: line-through; text-decoration-color: var(--margin); text-decoration-thickness: 2px; }
+.voided em { margin-left: .5rem; color: var(--margin); font-style: normal; }
+.empty { color: var(--soft); }
+.notice { margin-top: 2.5rem; padding: 1rem; border: 2px solid var(--margin); }
+
+/* On a phone, each entry becomes two lines: who and how much, then what and when. */
+@media (max-width: 36rem) {
+  .page { padding-left: 1.25rem; }
+  thead { position: absolute; clip-path: inset(50%); }
+  tbody tr { display: grid; grid-template-columns: 1fr auto; padding: .6rem 0; border-bottom: 1px solid var(--rule); }
+  td { height: auto; padding: 0; border: 0; }
+  td:nth-child(2) { order: 1; font-weight: 600; }
+  td:nth-child(4) { order: 2; }
+  td:nth-child(3) { order: 3; }
+  td:nth-child(1) { order: 4; padding-left: 1rem; }
+}
+
+.cover { min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; background: var(--cover); }
+.cover form {
+  width: min(100%, 22rem); display: grid; gap: .6rem; padding: 1.75rem;
+  background: var(--paper); border-left: 4px solid var(--margin);
+}
+.cover h1 { font-size: 1.75rem; margin-bottom: .5rem; }
+.cover input { min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--soft); background: #fff; color: var(--ink); }
+.cover button { min-height: 2.75rem; margin-top: .5rem; border: 0; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer; }
+.cover p { color: #b02540; }

@@ -109,3 +109,17 @@ func TestLLM(t *testing.T) {
 		}
 	}
 }
+
+func TestCorrection(t *testing.T) {
+	for in, want := range map[string]int64{
+		"no it was 350": 35000, "No, 250 birr": 25000, "actually make it three hundred": 30000, "350 not 300": 35000,
+		"yes": 0, "no": 0, "no, Sara took bread for 50 birr": 0, "no, 3 kilos": 0, "no 2 kilos for 300": 0,
+	} {
+		if got := Correction(in); got != want {
+			t.Errorf("%q: got %d, want %d", in, got, want)
+		}
+	}
+	if got := parse("that last one was a mistake take it out"); got.Kind != Undo {
+		t.Errorf("got %+v", got)
+	}
+}

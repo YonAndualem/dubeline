@@ -108,6 +108,28 @@ func (p *Postgres) Balances(ctx context.Context, shop string) ([]Balance, error)
 	return out, rows.Err()
 }
 
+func (p *Postgres) Recent(ctx context.Context, shop string, limit int) ([]Entry, error) {
+	rows, err := p.db.QueryContext(ctx, `
+		SELECT e.id, c.name, e.kind, e.amount_santim, e.item, e.quantity, e.unit, e.call_id, e.turn,
+		       e.created_at, e.voided_at IS NOT NULL
+		FROM entries e JOIN customers c ON c.id = e.customer_id
+		WHERE c.shop_phone = $1 ORDER BY e.id DESC LIMIT $2`, shop, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Entry
+	for rows.Next() {
+		var e Entry
+		if err := rows.Scan(&e.ID, &e.Customer, &e.Kind, &e.Amount, &e.Item, &e.Quantity, &e.Unit,
+			&e.CallID, &e.Turn, &e.Created, &e.Voided); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 func (p *Postgres) LastInCall(ctx context.Context, shop, callID string) (Entry, error) {
 	e := Entry{CallID: callID}
 	err := p.db.QueryRowContext(ctx, `
